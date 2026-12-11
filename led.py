@@ -18,6 +18,7 @@ import sys
 # Imports
 # TinkerForge
 from tinkerforge.ip_connection import IPConnection
+from tinkerforge.ip_connection import Error as TFError
 from tinkerforge.bricklet_ambient_light_v3 import BrickletAmbientLightV3
 from tinkerforge.bricklet_led_strip_v2 import BrickletLEDStripV2
 from tinkerforge.bricklet_air_quality import BrickletAirQuality
@@ -287,6 +288,15 @@ if __name__ == "__main__":
 	# open Tinkerforge ip connection
 	ipcon.connect(env.TF_HOST, env.TF_PORT)
 
+	# Beim Start prüfen, ob die Bricklets wirklich antworten
+	try:
+		print("AL:", al.get_identity())
+		print("AQ:", aq.get_identity())
+		print("LED:", led_strip.get_identity())
+	except TFError as e:
+		print(f"Bricklet didn't respond: {e} --> check UID")
+		sys.exit(1)
+
 	# connect to MQTT
 	if env.MQTT_ENABLED:
 		# MQTT callback client
@@ -336,10 +346,20 @@ if __name__ == "__main__":
 				sunset = s["sunset"]
 
 			# get illumination data
-			illu = al.get_illuminance() / 100.0
+			try:
+				illu = al.get_illuminance() / 100.0
+			except TFError as e:
+				print(f"Ambient light error: {e}")
+				time.sleep(1)
+				continue
 
 			# get air data
-			iaq_index, iaq_index_accuracy, temperature, humidity, air_pressure = aq.get_all_values()
+			try:
+				iaq_index, iaq_index_accuracy, temperature, humidity, air_pressure = aq.get_all_values()
+			except TFError as e:
+				print(f"Air quality error: {e}")
+				time.sleep(1)
+				continue
 
 			# send MQTT data
 			if env.MQTT_ENABLED:
